@@ -3,7 +3,7 @@
 Single-company residential property management for the Indian market: properties, owners,
 leases, rent collection, maintenance, and owner statements in one system.
 
-> **Status: Phases 0–8 complete (backend).** The suite runs **273 tests across 47 suites**
+> **Status: Phases 0-8 complete (backend).** The suite runs **274 tests across 47 suites**
 > with 0 failures. Phase 6 adds vendor management, quotes, invoices, payables and aging,
 > a vendor portal, work-order photos, technician task lists, unit history and preventive
 > maintenance schedules with asset history. Phase 7 adds DPDP grievance redressal, opening-balance

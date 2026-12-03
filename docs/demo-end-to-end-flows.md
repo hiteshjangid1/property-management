@@ -111,6 +111,9 @@ Run it from the Collection Runner (select all folders, one iteration), or headle
 npx.cmd --yes newman run .\postman\Property-Management.postman_collection.json
 ```
 
+Last verified run against the demo profile: **71 requests, 108 assertions, 0 failures** in about
+12 seconds.
+
 ### File uploads
 
 Two requests upload fixtures:
@@ -330,7 +333,8 @@ No real money moves and no real personal data leaves the machine.
 1. `.\gradlew clean build` → `BUILD SUCCESSFUL`.
 2. Delete `demo-data` and `demo-storage`, then start the demo profile.
 3. Confirm `http://localhost:8080/actuator/health` returns `UP`.
-4. Import the Postman collection and run it once end to end.
+4. Import the Postman collection and run it once end to end; expect 71 requests / 108 assertions
+   and 0 failures.
 5. Confirm the final requests show trial balance debits = credits and audit `valid: true`.
 6. Keep `docs/06-delivery-plan.md` and `docs/runbooks/` open for Phase 7/8 evidence questions.
 
