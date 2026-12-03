@@ -1,0 +1,2159 @@
+{
+  "info": {
+    "name": "Property Management API - End-to-End Demo",
+    "description": "Single-company residential property management (India). Runs the complete lifecycle: portfolio -> lease -> rent -> maintenance with vendor quote -> vendor invoice -> owner statement/payout -> Phase 7 compliance -> Phase 8 integrations -> reporting. Run the folders in order with the Collection Runner; each request stores the IDs the next one needs in collection variables.\n\nBase URL assumes the demo profile: ./gradlew bootRun --args=\"--spring.profiles.active=demo\"",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api/v1" },
+    { "key": "adminEmail", "value": "admin@example.com" },
+    { "key": "adminPassword", "value": "ChangeMe123!" },
+    { "key": "invitedPassword", "value": "Str0ngPassw0rd!" },
+    { "key": "webhookSecret", "value": "demo-webhook-secret" },
+    { "key": "period", "value": "2026-12" },
+    { "key": "today", "value": "2026-12-03" },
+    { "key": "accessToken", "value": "" },
+    { "key": "tenantToken", "value": "" },
+    { "key": "ownerToken", "value": "" },
+    { "key": "vendorToken", "value": "" },
+    { "key": "techToken", "value": "" },
+    { "key": "adminUserId", "value": "" },
+    { "key": "propertyId", "value": "" },
+    { "key": "buildingId", "value": "" },
+    { "key": "unitId", "value": "" },
+    { "key": "ownerId", "value": "" },
+    { "key": "leaseId", "value": "" },
+    { "key": "partyId", "value": "" },
+    { "key": "tenantInvitationToken", "value": "" },
+    { "key": "ownerInvitationToken", "value": "" },
+    { "key": "techInvitationToken", "value": "" },
+    { "key": "vendorInvitationToken", "value": "" },
+    { "key": "invoiceId", "value": "" },
+    { "key": "invoiceTotal", "value": "0" },
+    { "key": "receiptId", "value": "" },
+    { "key": "managementFeeId", "value": "" },
+    { "key": "techUserId", "value": "" },
+    { "key": "vendorId", "value": "" },
+    { "key": "workOrderId", "value": "" },
+    { "key": "quoteId", "value": "" },
+    { "key": "vendorInvoiceId", "value": "" },
+    { "key": "statementId", "value": "" },
+    { "key": "statementNetToOwner", "value": "0" },
+    { "key": "payoutId", "value": "" },
+    { "key": "distributionId", "value": "" },
+    { "key": "grievanceId", "value": "" },
+    { "key": "documentId", "value": "" },
+    { "key": "esignId", "value": "" },
+    { "key": "consentId", "value": "" },
+    { "key": "gatewayEventId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00 - Authentication",
+      "item": [
+        {
+          "name": "Login as bootstrap admin",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeded', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "pm.collectionVariables.set('adminUserId', json.user.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Portfolio setup",
+      "item": [
+        {
+          "name": "Create property",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Palm Grove Residency\",\n  \"addressLine1\": \"12 MG Road\",\n  \"locality\": \"Indiranagar\",\n  \"city\": \"Bengaluru\",\n  \"state\": \"Karnataka\",\n  \"pinCode\": \"560038\",\n  \"propertyType\": \"APARTMENT\",\n  \"depositMonths\": 3,\n  \"dueDay\": 5,\n  \"graceDays\": 5,\n  \"approvalThreshold\": 5000,\n  \"lateFeeFlat\": 500,\n  \"lateFeePct\": 2,\n  \"noticeDays\": 30,\n  \"amenities\": \"Gym, Parking\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Property created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('propertyId', json.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create building",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Block A\",\n  \"floors\": 4,\n  \"yearBuilt\": 2018\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/buildings",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "buildings"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Building created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('buildingId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create unit A-101",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"A-101\",\n  \"buildingId\": \"{{buildingId}}\",\n  \"beds\": 2,\n  \"baths\": 2,\n  \"sqft\": 1050,\n  \"marketRent\": 25000,\n  \"status\": \"VACANT\",\n  \"furnishing\": \"SEMI_FURNISHED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/units",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "units"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unit created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('unitId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create owner",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entityType\": \"INDIVIDUAL\",\n  \"legalName\": \"Ramesh Iyer\",\n  \"contactName\": \"Ramesh Iyer\",\n  \"email\": \"owner@demo.local\",\n  \"phone\": \"9876543210\",\n  \"pan\": \"ABCDE1234F\",\n  \"payoutDetails\": \"HDFC 000123456789\",\n  \"status\": \"ACTIVE\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/owners",
+              "host": ["{{baseUrl}}"],
+              "path": ["owners"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('ownerId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign 100% ownership",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"{{ownerId}}\",\n  \"sharePct\": 100,\n  \"effectiveFrom\": \"2026-01-01\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/ownerships",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "ownerships"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Ownership recorded', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create fee agreement (8% of collection)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ownerId\": \"{{ownerId}}\",\n  \"feeType\": \"PERCENT_OF_COLLECTION\",\n  \"rate\": 8,\n  \"minimumFee\": 0,\n  \"gstRate\": 18,\n  \"approvalThreshold\": 5000,\n  \"effectiveFrom\": \"2026-01-01\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/fee-agreements",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "fee-agreements"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Fee agreement created', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Lease and portal invitations",
+      "item": [
+        {
+          "name": "Create lease",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"agreementType\": \"ELEVEN_MONTH\",\n  \"startOn\": \"2026-12-01\",\n  \"endOn\": \"2027-10-31\",\n  \"lockInMonths\": 6,\n  \"noticeDays\": 30,\n  \"rentAmount\": 25000,\n  \"dueDay\": 5,\n  \"escalationPct\": 5,\n  \"depositAmount\": 75000,\n  \"depositMonths\": 3,\n  \"depositRefundDays\": 30,\n  \"stampDuty\": 0,\n  \"tdsApplicable\": false,\n  \"maintenanceCharge\": 2000,\n  \"maintenanceIncluded\": false,\n  \"prorationRule\": \"ACTUAL_DAYS\",\n  \"lateFeeFlat\": 500,\n  \"lateFeePct\": 2,\n  \"graceDays\": 5\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lease drafted', () => pm.expect(pm.response.code).to.eql(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('leaseId', json.id);",
+                  "pm.test('Lease is DRAFT', () => pm.expect(json.status).to.eql('DRAFT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add primary tenant",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partyRole\": \"PRIMARY_TENANT\",\n  \"fullName\": \"Ananya Sharma\",\n  \"email\": \"tenant@demo.local\",\n  \"phone\": \"9876500001\",\n  \"idType\": \"AADHAAR\",\n  \"idNumber\": \"123412341234\",\n  \"pan\": \"AAAAA1111A\",\n  \"policeVerificationStatus\": \"PENDING\",\n  \"portalAccess\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/parties",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "parties"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tenant added', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('partyId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activate lease (deposit auto-posted to ledger)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/activate",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "activate"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lease activated', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Status is ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invite tenant to portal",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/parties/{{partyId}}/invite",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "parties", "{{partyId}}", "invite"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invitation issued', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.collectionVariables.set('tenantInvitationToken', pm.response.json().invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept tenant invitation",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{tenantInvitationToken}}\",\n  \"password\": \"{{invitedPassword}}\",\n  \"fullName\": \"Ananya Sharma\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["invitations", "accept"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tenant can log in', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('tenantToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invite owner to portal",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/owners/{{ownerId}}/invite",
+              "host": ["{{baseUrl}}"],
+              "path": ["owners", "{{ownerId}}", "invite"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner invitation issued', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.collectionVariables.set('ownerInvitationToken', pm.response.json().invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept owner invitation",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{ownerInvitationToken}}\",\n  \"password\": \"{{invitedPassword}}\",\n  \"fullName\": \"Ramesh Iyer\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["invitations", "accept"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Owner can log in', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('ownerToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Billing",
+      "item": [
+        {
+          "name": "Run rent for the period",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"period\": \"{{period}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/rent-runs",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "rent-runs"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rent run completed', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.test('One invoice created', () => pm.expect(json.created).to.eql(1));",
+                  "pm.collectionVariables.set('invoiceId', json.invoices[0].id);",
+                  "pm.collectionVariables.set('invoiceTotal', json.invoices[0].total);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record receipt (UPI, full payment)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"UPI\",\n  \"amount\": {{invoiceTotal}},\n  \"receivedOn\": \"{{today}}\",\n  \"reference\": \"UPI-DEMO-0001\",\n  \"idempotencyKey\": \"demo-receipt-{{invoiceId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/receipts",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "receipts"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Receipt recorded', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('receiptId', json.receipt.id);",
+                  "pm.test('Receipt fully applied', () => pm.expect(Number(json.receipt.unappliedAmount)).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check tenant dues",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/dues",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "dues"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dues returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Nothing overdue after full payment', () => pm.expect(Number(pm.response.json().overdue)).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Raise management fee",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"period\": \"{{period}}\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"dueOn\": \"2026-12-10\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/management-fees",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "management-fees"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Management fee raised', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.collectionVariables.set('managementFeeId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay management fee",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paidOn\": \"{{today}}\",\n  \"tdsAmount\": 0,\n  \"reference\": \"NEFT-FEE-1\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/management-fees/{{managementFeeId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "management-fees", "{{managementFeeId}}", "pay"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Fee paid', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Status is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Staff and vendor onboarding",
+      "item": [
+        {
+          "name": "Create technician user",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tech@demo.local\",\n  \"fullName\": \"Suresh Kumar\",\n  \"phone\": \"9876500002\",\n  \"roleCodes\": [\"TECHNICIAN\"],\n  \"propertyIds\": [\"{{propertyId}}\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Technician invited', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('techUserId', json.user.id);",
+                  "pm.collectionVariables.set('techInvitationToken', json.invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept technician invitation",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{techInvitationToken}}\",\n  \"password\": \"{{invitedPassword}}\",\n  \"fullName\": \"Suresh Kumar\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["invitations", "accept"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Technician can log in', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('techToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create vendor",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legalName\": \"QuickFix Plumbing Services\",\n  \"contactName\": \"Mohan Rao\",\n  \"phone\": \"9876500003\",\n  \"email\": \"vendor@demo.local\",\n  \"category\": \"PLUMBING\",\n  \"pan\": \"ABCDE1234F\",\n  \"gstin\": \"29ABCDE1234F1Z5\",\n  \"insuranceExpiry\": \"2027-03-31\",\n  \"rating\": 4,\n  \"notes\": \"Demo vendor\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendors",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendors"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vendor created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('vendorId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify vendor KYC",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kycStatus\": \"VERIFIED\",\n  \"note\": \"PAN and GST verified\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendors/{{vendorId}}/kyc",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendors", "{{vendorId}}", "kyc"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('KYC verified', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invite vendor to portal",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendors/{{vendorId}}/invite",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendors", "{{vendorId}}", "invite"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vendor invitation issued', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.collectionVariables.set('vendorInvitationToken', pm.response.json().invitationToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept vendor invitation",
+          "auth": { "type": "noauth" },
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{vendorInvitationToken}}\",\n  \"password\": \"{{invitedPassword}}\",\n  \"fullName\": \"Mohan Rao\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["invitations", "accept"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vendor can log in', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.collectionVariables.set('vendorToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Maintenance, quote, invoice, payment",
+      "item": [
+        {
+          "name": "Tenant raises work order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"leaseId\": \"{{leaseId}}\",\n  \"category\": \"PLUMBING\",\n  \"title\": \"Kitchen sink leak\",\n  \"description\": \"Water leaking under the kitchen sink\",\n  \"accessInstructions\": \"Call before visiting\",\n  \"permissionToEnter\": true,\n  \"priority\": \"HIGH\",\n  \"vendorName\": \"QuickFix Plumbing Services\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Work order created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('workOrderId', json.workOrder.id);",
+                  "pm.test('Starts in NEW', () => pm.expect(json.workOrder.status).to.eql('NEW'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Triage work order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"HIGH\",\n  \"category\": \"PLUMBING\",\n  \"note\": \"Triage: send a plumber today\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/triage",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "triage"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Triaged', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Assign technician and vendor",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignedUserId\": \"{{techUserId}}\",\n  \"vendorId\": \"{{vendorId}}\",\n  \"note\": \"Assign technician and vendor\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "assign"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assigned', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Technician task list (mobile)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{techToken}}", "type": "string" }]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/me/work-orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["me", "work-orders"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Task list available', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const json = pm.response.json();",
+                  "const rows = json.items || [];",
+                  "pm.test('Assigned job is visible to the technician', () => pm.expect(rows.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request vendor quote",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vendorId\": \"{{vendorId}}\",\n  \"scope\": \"Replace the sink waste pipe and seal the joint\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/quotes",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "quotes"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Quote requested', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('quoteId', json.id);",
+                  "pm.test('Quote is REQUESTED', () => pm.expect(json.status).to.eql('REQUESTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendor submits quote (vendor portal)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{vendorToken}}", "type": "string" }]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2000,\n  \"scope\": \"Replace waste pipe + labour\",\n  \"note\": \"Parts and labour included\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/portal/vendor/work-orders/{{workOrderId}}/quote",
+              "host": ["{{baseUrl}}"],
+              "path": ["portal", "vendor", "work-orders", "{{workOrderId}}", "quote"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vendor quote submitted', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.test('Quote is SUBMITTED', () => pm.expect(json.status).to.eql('SUBMITTED'));",
+                  "pm.test('Amount is 2000', () => pm.expect(Number(json.amount)).to.eql(2000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve quote",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Approved for 2000\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/quotes/{{quoteId}}/accept",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "quotes", "{{quoteId}}", "accept"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Quote accepted', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Status is ACCEPTED', () => pm.expect(pm.response.json().status).to.eql('ACCEPTED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule visit",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scheduledFor\": \"2026-12-04T10:00:00Z\",\n  \"note\": \"Visit tomorrow 10am\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/schedule",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "schedule"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Scheduled', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start work",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Work started\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/start",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "start"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Work started', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete work with cost (billable to owner)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"labourCost\": 1500,\n  \"materialsCost\": 500,\n  \"billableTo\": \"OWNER\",\n  \"note\": \"Leak fixed and tested\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/complete",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "complete"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Work completed', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is COMPLETED', () => pm.expect(json.workOrder.status).to.eql('COMPLETED'));",
+                  "pm.test('Billable to OWNER', () => pm.expect(json.workOrder.billableTo).to.eql('OWNER'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Close work order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Resident confirmed the fix\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/work-orders/{{workOrderId}}/close",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "work-orders", "{{workOrderId}}", "close"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Work order closed', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Status is CLOSED', () => pm.expect(pm.response.json().workOrder.status).to.eql('CLOSED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unit maintenance history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/units/{{unitId}}/history",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "units", "{{unitId}}", "history"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('History returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Total cost captured', () => pm.expect(Number(pm.response.json().totalCost)).to.eql(2000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record vendor invoice",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceNo\": \"QF/2026/0091\",\n  \"amount\": 2000,\n  \"gstAmount\": 360,\n  \"tdsAmount\": 0,\n  \"invoiceDate\": \"{{today}}\",\n  \"dueOn\": \"2027-01-02\",\n  \"workOrderId\": \"{{workOrderId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendors/{{vendorId}}/invoices",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendors", "{{vendorId}}", "invoices"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vendor invoice recorded', () => pm.expect(pm.response.code).to.eql(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('vendorInvoiceId', json.id);",
+                  "pm.test('Payable is 2360', () => pm.expect(Number(json.payableAmount)).to.eql(2360));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve vendor invoice (posts to ledger)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendor-invoices/{{vendorInvoiceId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendor-invoices", "{{vendorInvoiceId}}", "approve"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invoice approved', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is APPROVED', () => pm.expect(json.status).to.eql('APPROVED'));",
+                  "pm.test('Journal entry created', () => pm.expect(json.journalEntryId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay vendor invoice",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paidOn\": \"{{today}}\",\n  \"method\": \"BANK_TRANSFER\",\n  \"reference\": \"UTR-DEMO-0091\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendor-invoices/{{vendorInvoiceId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendor-invoices", "{{vendorInvoiceId}}", "pay"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Vendor paid', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Status is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vendor payables aging",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/vendor-payables/aging",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "vendor-payables", "aging"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Aging report returned', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Owner statement, payout and distribution",
+      "item": [
+        {
+          "name": "Generate owner statement",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"period\": \"{{period}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/owners/{{ownerId}}/statements",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "owners", "{{ownerId}}", "statements"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statement generated', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const rows = pm.response.json();",
+                  "pm.collectionVariables.set('statementId', rows[0].id);",
+                  "pm.collectionVariables.set('statementNetToOwner', rows[0].netToOwner);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish owner statement",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/owners/{{ownerId}}/statements/{{statementId}}/publish",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "owners", "{{ownerId}}", "statements", "{{statementId}}", "publish"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statement published', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create owner payout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": {{statementNetToOwner}},\n  \"method\": \"BANK_TRANSFER\",\n  \"scheduledFor\": \"{{today}}\",\n  \"statementId\": \"{{statementId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/owners/{{ownerId}}/payouts",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "owners", "{{ownerId}}", "payouts"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Payout created', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('payoutId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay owner payout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reference\": \"UTR-OWNER-0001\",\n  \"paidOn\": \"{{today}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/owners/{{ownerId}}/payouts/{{payoutId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "owners", "{{ownerId}}", "payouts", "{{payoutId}}", "pay"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Payout paid', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Status is PAID', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add investor 1 (60%)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ramesh Iyer\",\n  \"email\": \"owner@demo.local\",\n  \"pan\": \"ABCDE1234F\",\n  \"sharePct\": 60\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/owners/{{ownerId}}/investors",
+              "host": ["{{baseUrl}}"],
+              "path": ["owners", "{{ownerId}}", "investors"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Investor added', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add investor 2 (40%)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sunita Iyer\",\n  \"email\": \"sunita@demo.local\",\n  \"pan\": \"AAAAA1111A\",\n  \"sharePct\": 40\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/owners/{{ownerId}}/investors",
+              "host": ["{{baseUrl}}"],
+              "path": ["owners", "{{ownerId}}", "investors"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Investor added', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate distribution from payout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/owners/{{ownerId}}/distributions/payouts/{{payoutId}}/generate",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "owners", "{{ownerId}}", "distributions", "payouts", "{{payoutId}}", "generate"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Distribution generated', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.test('Split into two rows', () => pm.expect(json.rows.length).to.eql(2));",
+                  "pm.collectionVariables.set('distributionId', json.rows[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pay first distribution row",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paidOn\": \"{{today}}\",\n  \"reference\": \"IMPS-DIST-1\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/owners/{{ownerId}}/distributions/{{distributionId}}/pay",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "owners", "{{ownerId}}", "distributions", "{{distributionId}}", "pay"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Distribution paid', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Compliance and data migration",
+      "item": [
+        {
+          "name": "Tenant raises privacy grievance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{tenantToken}}", "type": "string" }]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"propertyId\": \"{{propertyId}}\",\n  \"category\": \"PRIVACY\",\n  \"subject\": \"Remove my phone number from marketing list\",\n  \"description\": \"Please stop marketing calls and confirm deletion.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/grievances",
+              "host": ["{{baseUrl}}"],
+              "path": ["grievances"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Grievance raised', () => pm.expect(pm.response.code).to.eql(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('grievanceId', json.id);",
+                  "pm.test('SLA due date set', () => pm.expect(json.dueOn).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grievance in progress",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"assignedToUserId\": \"{{adminUserId}}\",\n  \"resolutionNote\": \"Investigating with the marketing team\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/grievances/{{grievanceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "grievances", "{{grievanceId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Grievance updated', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve grievance",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESOLVED\",\n  \"resolutionNote\": \"Removed from marketing list and confirmed to the resident\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/grievances/{{grievanceId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "grievances", "{{grievanceId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Grievance resolved', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Status is RESOLVED', () => pm.expect(pm.response.json().status).to.eql('RESOLVED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview opening balances CSV",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/opening-balances.csv"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/opening-balances/preview?asOn=2026-04-01",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "opening-balances", "preview"],
+              "query": [{ "key": "asOn", "value": "2026-04-01" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Preview returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('CSV is balanced', () => pm.expect(pm.response.json().balanced).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Post opening balances",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/opening-balances.csv"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/opening-balances?asOn=2026-04-01",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "opening-balances"],
+              "query": [{ "key": "asOn", "value": "2026-04-01" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Opening balances posted', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Journal entry created', () => pm.expect(pm.response.json().journalEntryId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Phase 8 integrations",
+      "item": [
+        {
+          "name": "Upload executed lease agreement",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "classification", "value": "EXECUTED_AGREEMENT", "type": "text" },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "postman/fixtures/lease-agreement.png"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/documents",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "documents"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Document uploaded', () => pm.expect(pm.response.code).to.eql(201));",
+                  "pm.collectionVariables.set('documentId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Initiate e-sign envelope",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"documentId\": \"{{documentId}}\",\n  \"signerEmails\": [\"tenant@demo.local\", \"owner@demo.local\"]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/esign",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "esign"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('E-sign initiated', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('esignId', json.id);",
+                  "pm.test('Dummy envelope created', () => pm.expect(json.envelopeId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete e-sign (simulated callback)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/esign/{{esignId}}/complete",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "esign", "{{esignId}}", "complete"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('E-sign completed', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Purchase e-stamp certificate",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stampDuty\": 500,\n  \"state\": \"Karnataka\",\n  \"article\": \"Lease\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/estamp",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "estamp"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('E-stamp issued', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Certificate number returned', () => pm.expect(pm.response.json().certificateNo).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant grants CREDIT_CHECK consent",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{tenantToken}}", "type": "string" }]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"CREDIT_CHECK\",\n  \"noticeVersion\": \"2026-12-v1\",\n  \"channel\": \"PORTAL\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/portal/consents",
+              "host": ["{{baseUrl}}"],
+              "path": ["portal", "consents"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Consent recorded', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('consentId', json.id);",
+                  "pm.test('Consent is active', () => pm.expect(json.active).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Run tenant screening (consent-gated)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"consentRecordId\": \"{{consentId}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/leases/{{leaseId}}/screening",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "leases", "{{leaseId}}", "screening"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Screening completed', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "pm.test('Score returned', () => pm.expect(Number(pm.response.json().score)).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Razorpay webhook (HMAC signed)",
+          "auth": { "type": "noauth" },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const raw = pm.request.body.raw;",
+                  "const secret = pm.collectionVariables.get('webhookSecret');",
+                  "const signature = CryptoJS.HmacSHA256(raw, secret).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-Razorpay-Signature', value: signature });",
+                  "pm.request.headers.upsert({ key: 'X-Razorpay-Event-Id', value: 'evt-demo-' + Date.now() });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Webhook accepted', () => pm.expect(pm.response.code).to.be.within(200, 299));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('gatewayEventId', json.id);",
+                  "pm.test('Signature verified', () => pm.expect(json.status).to.not.eql('REJECTED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_DEMO12345\",\n        \"amount\": 2700000,\n        \"currency\": \"INR\",\n        \"status\": \"captured\"\n      }\n    }\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/webhooks/gateway/razorpay",
+              "host": ["{{baseUrl}}"],
+              "path": ["webhooks", "gateway", "razorpay"]
+            }
+          }
+        },
+        {
+          "name": "List received gateway events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/gateway-events?status=RECEIVED",
+              "host": ["{{baseUrl}}"],
+              "path": ["gateway-events"],
+              "query": [{ "key": "status", "value": "RECEIVED" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Events listed', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const json = pm.response.json();",
+                  "const rows = Array.isArray(json) ? json : (json.items || []);",
+                  "if (rows.length) { pm.collectionVariables.set('gatewayEventId', rows[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reconcile gateway event",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Matched to UPI receipt in bank statement\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/gateway-events/{{gatewayEventId}}/reconcile",
+              "host": ["{{baseUrl}}"],
+              "path": ["gateway-events", "{{gatewayEventId}}", "reconcile"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Event reconciled', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Reporting and audit",
+      "item": [
+        {
+          "name": "Trial balance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ledger/trial-balance?propertyId={{propertyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["ledger", "trial-balance"],
+              "query": [{ "key": "propertyId", "value": "{{propertyId}}" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Trial balance returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Debits equal credits', () => pm.expect(Number(json.totalDebit)).to.eql(Number(json.totalCredit)));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rent roll",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/reports/rent-roll",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "reports", "rent-roll"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rent roll returned', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cash book",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/reports/cash-book?from=2026-04-01&to=2027-03-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "reports", "cash-book"],
+              "query": [
+                { "key": "from", "value": "2026-04-01" },
+                { "key": "to", "value": "2027-03-31" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cash book returned', () => pm.expect(pm.response.code).to.eql(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Financial year summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/reports/fy-summary?fy=2026-27",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "reports", "fy-summary"],
+              "query": [{ "key": "fy", "value": "2026-27" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('FY summary returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('FY label is 2026-27', () => pm.expect(pm.response.json().financialYear).to.eql('2026-27'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "TDS register",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/reports/tds-register?fy=2026-27",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "reports", "tds-register"],
+              "query": [{ "key": "fy", "value": "2026-27" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('TDS register returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Register has a total', () => pm.expect(pm.response.json()).to.have.property('total'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify audit hash chain",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/audit-events/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["audit-events", "verify"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Chain verified', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('Chain is valid', () => pm.expect(pm.response.json().valid).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tally export (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/accounting-export/tally?from=2026-04-01&to=2027-03-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "accounting-export", "tally"],
+              "query": [
+                { "key": "from", "value": "2026-04-01" },
+                { "key": "to", "value": "2027-03-31" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Tally export returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('CSV body is not empty', () => pm.expect(pm.response.text().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zoho export (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/properties/{{propertyId}}/accounting-export/zoho?from=2026-04-01&to=2027-03-31",
+              "host": ["{{baseUrl}}"],
+              "path": ["properties", "{{propertyId}}", "accounting-export", "zoho"],
+              "query": [
+                { "key": "from", "value": "2026-04-01" },
+                { "key": "to", "value": "2027-03-31" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Zoho export returned', () => pm.expect(pm.response.code).to.eql(200));",
+                  "pm.test('CSV body is not empty', () => pm.expect(pm.response.text().length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

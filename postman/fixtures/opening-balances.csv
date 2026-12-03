@@ -1,0 +1,3 @@
+accountCode,debit,credit,description
+1100,12000.00,0.00,Opening tenant receivable migrated from legacy ledger
+3000,0.00,12000.00,Opening equity for migrated balances

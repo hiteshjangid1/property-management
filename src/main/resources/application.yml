@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: property-management
+  datasource:
+    url: jdbc:postgresql://localhost:5432/property_management
+    username: postgres
+    password: root
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+    issuer: property-management
+    access-token-ttl: 15m
+  bootstrap:
+    enabled: ${BOOTSTRAP_ENABLED:true}
+    admin-email: ${BOOTSTRAP_ADMIN_EMAIL:admin@example.com}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:ChangeMe123!}
+    admin-name: ${BOOTSTRAP_ADMIN_NAME:System Administrator}
+  invitations:
+    ttl: 72h
+    expose-token: ${EXPOSE_INVITE_TOKEN:true}
+  storage:
+    root: ${STORAGE_ROOT:./storage}
+    max-file-size: 10MB
+  exports:
+    async: ${EXPORTS_ASYNC:true}
+  security:
+    mfa-required-roles: []
+  notifications:
+    reminder-days-before: ${REMINDER_DAYS_BEFORE:3}
+    dlt-templates:
+      RENT_DUE_REMINDER: ${DLT_RENT_DUE:}
+      RENT_OVERDUE: ${DLT_RENT_OVERDUE:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  gateway:
+    provider: ${GATEWAY_PROVIDER:dummy}
+    key-id: ${GATEWAY_KEY_ID:}
+    key-secret: ${GATEWAY_KEY_SECRET:}
+    webhook-secret: ${GATEWAY_WEBHOOK_SECRET:}
+    base-url: ${GATEWAY_BASE_URL:https://api.razorpay.com}
+  whatsapp:
+    enabled: ${WHATSAPP_ENABLED:false}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    api-version: ${WHATSAPP_API_VERSION:v20.0}
+    language-code: ${WHATSAPP_LANGUAGE_CODE:en}
+  esign:
+    provider: ${ESIGN_PROVIDER:dummy}
+  screening:
+    provider: ${SCREENING_PROVIDER:dummy}

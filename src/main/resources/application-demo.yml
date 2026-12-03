@@ -1,0 +1,41 @@
+# Local demo profile: file-backed H2 in PostgreSQL compatibility mode, so the API can be
+# demonstrated without installing PostgreSQL. Never use this profile in production.
+#
+#   ./gradlew bootRun --args="--spring.profiles.active=demo"
+#
+# Data lives under ./demo-data (database) and ./demo-storage (uploaded files). Delete both
+# directories to reset the demo to a clean state.
+spring:
+  datasource:
+    url: jdbc:h2:file:./demo-data/property_management;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;AUTO_SERVER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  storage:
+    root: ./demo-storage
+  exports:
+    async: false
+  gateway:
+    provider: dummy
+    webhook-secret: ${GATEWAY_WEBHOOK_SECRET:demo-webhook-secret}
+  whatsapp:
+    enabled: false
+  esign:
+    provider: dummy
+  screening:
+    provider: dummy
+
+logging:
+  level:
+    org.hibernate.SQL: warn
